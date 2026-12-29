@@ -25,7 +25,17 @@ namespace DisplayControl
         public static bool Sleep(DisplayTopology.OffScreen screen, string device)
         {
             Remember(screen.Id, true);   // first, so a start after a crash still knows to wake it
-            bool ok = WithMonitor(device, h => Native.SetVCPFeature(h, Vcp.Power, Vcp.PowerOff));
+            // Repeated, since a monitor that has only just woken up often misses commands for a few seconds.
+            bool ok = WithMonitor(device, h =>
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i > 0) Thread.Sleep(700);
+                    if (Native.SetVCPFeature(h, Vcp.Power, Vcp.PowerOff)) return true;
+                    Log.Write(screen.Name + ": standby command " + (i + 1) + "/5 failed, error 0x" + Marshal.GetLastWin32Error().ToString("X"));
+                }
+                return false;
+            });
             Log.Write(screen.Name + ": standby " + (ok ? "done" : "failed"));
             if (ok) asleep.Add(new Asleep { Screen = screen, Since = DateTime.UtcNow });
             else Remember(screen.Id, false);
