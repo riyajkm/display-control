@@ -17,13 +17,18 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 
 # Self-contained single-file exe like the portable zips, but left uncompressed: the installer's solid LZMA
 # compression then shares the identical managed code between the x64 and ARM64 builds (~70 MB instead of ~97 MB).
+# WPF's native DLLs are installed next to the exe instead of being packed into it. A packed exe unpacks them into the
+# user's temp folder, and in an all-users install setup and uninstall run the exe as admin: anything running as the
+# user could plant a DLL there.
 foreach ($arch in "x64", "arm64") {
     $out = Join-Path $root "obj\installer-publish\$arch"
     Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
     dotnet publish $proj -c Release -r "win-$arch" --self-contained true -o $out --nologo `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=none
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:EnableCompressionInSingleFile=false -p:DebugType=none
     if ($LASTEXITCODE -ne 0) { throw "Publish failed for $arch" }
-    Copy-Item (Join-Path $out "DisplayControl.exe") (Join-Path $stage "DisplayControl-$arch.exe")
+    New-Item -ItemType Directory -Force (Join-Path $stage $arch) | Out-Null
+    Copy-Item (Join-Path $out "DisplayControl.exe"), (Join-Path $out "*.dll") (Join-Path $stage $arch)
+    if (-not (Test-Path (Join-Path $stage "$arch\wpfgfx_cor3.dll"))) { throw "WPF's native DLLs are missing for $arch" }
 }
 
 & $iscc /Q "/DAppVersion=$version" "/DStage=$stage" (Join-Path $root "installer\DisplayControl.iss")

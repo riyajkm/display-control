@@ -1,6 +1,6 @@
 ; Display Control installer (Inno Setup 6). Built by build-installer.ps1, which passes:
-;   /DAppVersion=1.0.2  /DStage=<folder with DisplayControl-x64.exe and DisplayControl-arm64.exe>
-; One setup.exe for both x64 and ARM64 PCs; it installs the matching exe.
+;   /DAppVersion=1.0.2  /DStage=<folder with x64 and arm64 subfolders, each holding the exe and its DLLs>
+; One setup.exe for both x64 and ARM64 PCs; it installs the matching files.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -48,8 +48,8 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
 Name: "startup"; Description: "&Start Display Control when I sign in to Windows"
 
 [Files]
-Source: "{#Stage}\DisplayControl-x64.exe"; DestDir: "{app}"; DestName: "DisplayControl.exe"; Check: not IsArm64; Flags: ignoreversion
-Source: "{#Stage}\DisplayControl-arm64.exe"; DestDir: "{app}"; DestName: "DisplayControl.exe"; Check: IsArm64; Flags: ignoreversion
+Source: "{#Stage}\x64\*"; DestDir: "{app}"; Check: not IsArm64; Flags: ignoreversion
+Source: "{#Stage}\arm64\*"; DestDir: "{app}"; Check: IsArm64; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
