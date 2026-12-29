@@ -17,6 +17,8 @@ namespace DisplayControl
         public const byte RedGain = 0x16;
         public const byte GreenGain = 0x18;
         public const byte BlueGain = 0x1A;
+        public const byte Power = 0xD6;
+        public const byte PowerOn = 1, PowerOff = 4;   // 4 = asleep, can be woken; 5 needs the monitor's button
     }
 
     // One screen Windows reports. Screens that can't be read yet stay listed and are re-checked later.
@@ -25,6 +27,8 @@ namespace DisplayControl
     {
         public string Id;              // stable key for settings, e.g. DISPLAY\MSI30C5\4&304d2cbe&0&UID4165
         public string Name;
+        public string BaseName;        // Name without the " (2)" that tells identical monitors apart
+        public string TargetId;        // names this screen for DisplayTopology; null if it can't be turned off on its own
         public string Kind;            // "DDC", "WMI", or "None" (Windows sees it but offers no way to control it)
         public IntPtr Handle;          // physical monitor handle for DDC
         public string WmiInstance;     // instance name for WMI
@@ -40,6 +44,16 @@ namespace DisplayControl
         // (DDC/CI writes blocked in the monitor's menu, or brightness locked by an ECO/picture mode).
         public volatile bool Unresponsive;
 
+        // Brightness is done in software (see Dimmer): there's no other way, or the user chose it for this monitor.
+        public bool Soft;
+        public volatile bool DdcOk;    // a Soft screen's monitor still answers for its other settings
+
+        // The monitor itself answers commands. Responding is always true for a Soft screen, since the app does the work.
+        public bool Answers { get { return Soft ? DdcOk : Responding; } }
+
+        // Turned off by this app, either way (removed from the desktop, or in standby).
+        public volatile bool Off;
+
         // Parsed capabilities (DDC only); null until fetched.
         public volatile Capabilities Caps;
 
@@ -50,10 +64,40 @@ namespace DisplayControl
         readonly Dictionary<byte, uint> pendingVcp = new Dictionary<byte, uint>();
         readonly Queue<Action> jobs = new Queue<Action>();
         int pending = -1;
-        bool probe, busy, released;
+        bool probe, busy, released, writing;
 
-        public bool Controllable { get { return Kind != "None"; } }
-        public bool WritePending { get { lock (gate) return pending >= 0; } }
+        public bool Controllable { get { return Kind != "None" || Soft; } }
+
+        // The monitor says it can be sent to standby and woken again by command.
+        public bool CanStandby
+        {
+            get
+            {
+                var caps = Caps;
+                return Kind == "DDC" && caps != null && caps.Values(Vcp.Power).Contains(Vcp.PowerOn) && caps.Values(Vcp.Power).Contains(Vcp.PowerOff);
+            }
+        }
+
+        // A brightness change is waiting or on its way, so Brightness is out of date.
+        public bool WritePending { get { lock (gate) return pending >= 0 || writing; } }
+
+        // This object replaces old after a new detection: send the changes old never got to.
+        public void TakeOver(Screen2 old)
+        {
+            if (Off || Kind != old.Kind || Soft != old.Soft) return;
+            if (!Soft) Unresponsive = old.Unresponsive;   // until a change gets through
+            int level;
+            Dictionary<byte, uint> rest;
+            lock (old.gate)
+            {
+                level = old.pending;
+                rest = new Dictionary<byte, uint>(old.pendingVcp);
+                old.pending = -1;
+                old.pendingVcp.Clear();
+            }
+            if (level >= 0) Set(level);
+            foreach (var kv in rest) SetVcp(kv.Key, kv.Value);
+        }
 
         // Nothing queued or running for this screen (used to wait for colour restores before exiting).
         public bool Idle { get { lock (gate) return !busy && pending < 0 && !probe && pendingVcp.Count == 0 && jobs.Count == 0; } }
@@ -64,8 +108,15 @@ namespace DisplayControl
             if (!Controllable) return;
             lock (gate)
             {
-                if (released) return;
+                if (Soft && !released)
+                {
+                    // Straight away: this monitor's queue may be stuck behind commands it doesn't answer.
+                    Brightness = value;
+                    Dimmer.Set(this, value);
+                    return;
+                }
                 pending = value;
+                if (released) return;   // kept for TakeOver
             }
             Kick();
         }
@@ -76,8 +127,8 @@ namespace DisplayControl
             if (Kind != "DDC") return;
             lock (gate)
             {
-                if (released) return;
                 pendingVcp[code] = value;
+                if (released) return;   // kept for TakeOver
             }
             Kick();
         }
@@ -137,6 +188,7 @@ namespace DisplayControl
             if (Kind != "DDC") return;
             var cached = Settings.Current.For(Id).Capabilities;
             if (!string.IsNullOrEmpty(cached)) { Caps = Capabilities.Parse(cached); return; }
+            if (!Answers && Soft) return;
             Run(delegate
             {
                 string raw = FetchCapabilities();
@@ -194,8 +246,8 @@ namespace DisplayControl
                 Action job = null;
                 lock (gate)
                 {
-                    if (released) { busy = false; pending = -1; probe = false; pendingVcp.Clear(); jobs.Clear(); break; }
-                    if (pending >= 0) { v = pending; pending = -1; }
+                    if (released) { busy = false; probe = false; jobs.Clear(); break; }
+                    if (pending >= 0) { v = pending; pending = -1; writing = true; }
                     else if (pendingVcp.Count > 0)
                     {
                         foreach (var kv in pendingVcp) { code = kv.Key; codeValue = kv.Value; break; }
@@ -218,6 +270,12 @@ namespace DisplayControl
                     else Write(v);
                 }
                 catch (Exception e) { Log.Write(Name + ": " + e.Message); }
+                if (v >= 0)
+                {
+                    bool done;
+                    lock (gate) { writing = false; done = pending < 0; }
+                    if (done) Raise();
+                }
             }
             Destroy();
         }
@@ -244,6 +302,15 @@ namespace DisplayControl
 
         void Probe()
         {
+            if (Soft)   // the app holds the brightness; only see whether the monitor answers
+            {
+                uint c, m;
+                bool answers = Kind == "DDC" && Monitors.ReadDdc(Name, Handle, 1, out c, out m);
+                if (answers == DdcOk) return;
+                DdcOk = answers;
+                Raise();
+                return;
+            }
             int value = 0;
             bool ok;
             if (Kind == "DDC")

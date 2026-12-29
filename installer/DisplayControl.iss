@@ -62,12 +62,22 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\DisplayControl.exe"; Description: "Launch Display Control"; Flags: nowait postinstall skipifsilent
+; The app's own Update button runs this setup silently with /RELAUNCH=1.
+Filename: "{app}\DisplayControl.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: WantsRelaunch
 
 [UninstallRun]
 ; Puts matched monitor colours back, removes the startup entry and closes the running app, before files go.
 Filename: "{app}\DisplayControl.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "ResetMonitors"
 
 [Code]
+var
+  AppClosed, InstallDone: Boolean;
+
+function WantsRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 // Before installing or updating: close a running Display Control cleanly (it removes its software colour
 // adjustments on exit and re-applies them when it starts again).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -86,14 +96,35 @@ begin
       ExtractTemporaryFile('DisplayControl.exe');
       Helper := ExpandConstant('{tmp}\DisplayControl.exe');
     end;
+    AppClosed := True;
     if not Exec(Helper, '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or
        CheckForMutexes('DisplayControl.SingleInstance') then
       // Couldn't close it politely: stop it so its files can be replaced. It re-applies colours on next start.
       Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DisplayControl.exe /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
+  // Installing for everyone: a copy running for another signed-in user, or for a standard user when a different
+  // admin approved this, can't be seen above but would keep the exe locked.
+  if IsAdminInstallMode then
+    if Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM DisplayControl.exe /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+      AppClosed := True;
   // The app was called "Brightness Control" before 1.0.1; a copy still running would fight over the monitors.
   // Display Control takes over its settings on first start.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM BrightnessControl.exe /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then InstallDone := True;
+end;
+
+// An update from inside the app that failed after closing it: start the old version again, so nobody is left
+// without it.
+procedure DeinitializeSetup;
+var
+  ResultCode: Integer;
+begin
+  if AppClosed and WantsRelaunch and not InstallDone and FileExists(ExpandConstant('{app}\DisplayControl.exe')) then
+    ExecAsOriginalUser(ExpandConstant('{app}\DisplayControl.exe'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 // After uninstalling: offer to remove settings too (kept by default, and always kept in a silent uninstall).

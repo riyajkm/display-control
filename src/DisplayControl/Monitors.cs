@@ -9,7 +9,7 @@ namespace DisplayControl
     static class Monitors
     {
         // "\\?\DISPLAY#MSI30C5#4&304d2cbe&0&UID4165#{guid}" -> "DISPLAY\MSI30C5\4&304d2cbe&0&UID4165"
-        static string ToInstancePrefix(string deviceId)
+        public static string ToInstancePrefix(string deviceId)
         {
             if (string.IsNullOrEmpty(deviceId)) return null;
             string s = deviceId.Replace(@"\\?\", "");
@@ -55,6 +55,13 @@ namespace DisplayControl
             Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr h, IntPtr a, IntPtr b, IntPtr c) { hmons.Add(h); return true; }, IntPtr.Zero);
             Log.Write("Windows reports " + hmons.Count + " display(s)");
 
+            // Which monitor each desktop area is really on. EnumDisplayDevices alone can name a monitor that has
+            // just been turned off, because it also lists ones that aren't active.
+            var active = new List<DisplayTopology.Target>();
+            var off = new List<DisplayTopology.OffScreen>();
+            try { active = DisplayTopology.ActiveTargets(); off = DisplayTopology.OffScreens(); }
+            catch (Exception e) { Log.Write(e.Message); }
+
             foreach (var hmon in hmons)
             {
                 var mi = new Native.MONITORINFOEX();
@@ -64,6 +71,10 @@ namespace DisplayControl
                 dd.cb = Marshal.SizeOf(typeof(Native.DISPLAY_DEVICE));
                 Native.EnumDisplayDevices(mi.szDevice, 0, ref dd, 1);
                 string prefix = ToInstancePrefix(dd.DeviceID);
+                var here = active.FindAll(t => t.Device == mi.szDevice && !string.IsNullOrEmpty(t.Id));
+                if (here.Count > 0) prefix = here[0].Id;
+                // Mirrored screens share one desktop area and can't be told apart here, so they get no power button.
+                string targetId = here.Count == 1 ? here[0].Id : null;
 
                 string friendly = null, wmiInstance = null;
                 if (prefix != null)
@@ -71,6 +82,7 @@ namespace DisplayControl
                         // "...UID4165_0" matches "...UID4165", but "...UID41650_0" must not.
                         if (kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (kv.Key.Length == prefix.Length || kv.Key[prefix.Length] == '_'))
                         { friendly = kv.Value; wmiInstance = kv.Key; break; }
+                if (string.IsNullOrEmpty(friendly) && here.Count > 0) friendly = here[0].Name;
                 if (string.IsNullOrEmpty(friendly)) friendly = ModelCode(prefix);
                 if (string.IsNullOrEmpty(friendly)) friendly = "Display";
                 Log.Write(mi.szDevice + " '" + friendly + "' " + (prefix ?? "(no device ID)"));
@@ -83,7 +95,7 @@ namespace DisplayControl
                     foreach (var p in internals)
                         if (string.Equals(p.Key, wmiInstance, StringComparison.OrdinalIgnoreCase))
                         {
-                            result.Add(new Screen2 { Id = prefix, Name = "Laptop screen", Kind = "WMI", WmiInstance = p.Key, Brightness = p.Value, Bounds = bounds, Device = mi.szDevice });
+                            result.Add(new Screen2 { Id = prefix, Name = "Laptop screen", Kind = "WMI", WmiInstance = p.Key, Brightness = p.Value, Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
                             usedWmi.Add(p.Key);
                             handledByWmi = true;
                             Log.Write("  -> laptop screen via WMI, " + p.Value + "%");
@@ -92,7 +104,16 @@ namespace DisplayControl
 
                 uint count;
                 Native.PHYSICAL_MONITOR[] phys = null;
-                if (!Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hmon, out count) || count == 0)
+                var known = Settings.Current.For(id);
+                bool opened = false;
+                count = 0;
+                // Can fail for a moment while a screen wakes up or changes mode.
+                for (int attempt = 0; attempt < (known.UsedDdc ? 3 : 1) && !opened; attempt++)
+                {
+                    if (attempt > 0) Thread.Sleep(200);
+                    opened = Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hmon, out count) && count > 0;
+                }
+                if (!opened)
                     Log.Write("  -> no physical monitor handle (error 0x" + Marshal.GetLastWin32Error().ToString("X") + ")");
                 else
                 {
@@ -105,7 +126,15 @@ namespace DisplayControl
                 }
                 if (phys == null)
                 {
-                    result.Add(new Screen2 { Id = id, Name = friendly, Kind = "None", Responding = false, Brightness = 100, Bounds = bounds, Device = mi.szDevice });
+                    if (known.UsedDdc && !known.SoftDim)
+                    {
+                        // It could be controlled before: ask again soon (see App) rather than start dimming by surprise.
+                        result.Add(new Screen2 { Id = id, Name = friendly, Kind = "None", Responding = false, Brightness = 100, Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
+                        Log.Write("  -> could be controlled before; will look again");
+                        continue;
+                    }
+                    result.Add(new Screen2 { Id = id, Name = friendly, Kind = "None", Soft = true, Brightness = Dimmer.LevelOf(id), Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
+                    Log.Write("  -> no brightness control; dimmed in software");
                     continue;
                 }
 
@@ -113,16 +142,23 @@ namespace DisplayControl
                 {
                     var pm = phys[n];
                     uint cur, max;
-                    if (ReadDdc(friendly, pm.hPhysicalMonitor, 3, out cur, out max))
+                    if (phys.Length == 1 && Settings.Current.For(id).SoftDim)
+                    {
+                        bool answers = ReadDdc(friendly, pm.hPhysicalMonitor, 1, out cur, out max);
+                        result.Add(new Screen2 { Id = id, Name = friendly, Kind = "DDC", Soft = true, DdcOk = answers, Handle = pm.hPhysicalMonitor, Brightness = Dimmer.LevelOf(id), Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
+                        Log.Write("  -> dimmed in software, as chosen");
+                    }
+                    else if (ReadDdc(friendly, pm.hPhysicalMonitor, 3, out cur, out max))
                     {
                         int pct = (int)Math.Round(cur * 100.0 / max);
-                        result.Add(new Screen2 { Id = id + (phys.Length > 1 ? "#" + n : ""), Name = friendly, Kind = "DDC", Handle = pm.hPhysicalMonitor, Brightness = pct, Max = (int)max, Bounds = bounds, Device = mi.szDevice });
+                        if (!known.UsedDdc) { known.UsedDdc = true; Settings.Current.Save(); }
+                        result.Add(new Screen2 { Id = id + (phys.Length > 1 ? "#" + n : ""), Name = friendly, Kind = "DDC", Handle = pm.hPhysicalMonitor, Brightness = pct, Max = (int)max, Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
                         Log.Write("  -> DDC/CI, " + cur + "/" + max);
                     }
                     else
                     {
                         // Keep the handle: the monitor may answer once it has woken up, and writes may work even when reads don't.
-                        result.Add(new Screen2 { Id = id + (phys.Length > 1 ? "#" + n : ""), Name = friendly, Kind = "DDC", Handle = pm.hPhysicalMonitor, Brightness = 50, Responding = false, Bounds = bounds, Device = mi.szDevice });
+                        result.Add(new Screen2 { Id = id + (phys.Length > 1 ? "#" + n : ""), Name = friendly, Kind = "DDC", Handle = pm.hPhysicalMonitor, Brightness = 50, Responding = false, Bounds = bounds, Device = mi.szDevice, TargetId = targetId });
                         Log.Write("  -> DDC/CI not answering; kept, will retry later");
                     }
                 }
@@ -130,12 +166,22 @@ namespace DisplayControl
 
             // Any WMI panel not matched above (e.g. when display IDs differ).
             foreach (var p in internals)
-                if (!usedWmi.Contains(p.Key))
+                if (!usedWmi.Contains(p.Key) && !off.Exists(o => p.Key.StartsWith(o.Id, StringComparison.OrdinalIgnoreCase)))
                 {
                     result.Add(new Screen2 { Id = p.Key, Name = "Laptop screen", Kind = "WMI", WmiInstance = p.Key, Brightness = p.Value });
                     Log.Write("Unmatched WMI panel " + p.Key + " added as laptop screen");
                 }
 
+            // Screens the app turned off stay listed, so they can be turned on again.
+            foreach (var o in off)
+            {
+                var listed = result.Find(s => string.Equals(s.TargetId, o.Id, StringComparison.OrdinalIgnoreCase));
+                if (listed != null) { listed.Off = true; continue; }   // in standby: still part of the desktop
+                result.Add(new Screen2 { Id = o.Id, TargetId = o.Id, Name = o.Name, Kind = "None", Responding = false, Off = true, Bounds = o.Bounds });
+                Log.Write("'" + o.Name + "' is turned off");
+            }
+
+            foreach (var s in result) s.BaseName = s.Name;
             NameDuplicates(result);
             Log.Write("Found " + result.Count + " screen(s)");
             return result;

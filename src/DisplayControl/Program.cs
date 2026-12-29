@@ -41,7 +41,7 @@ namespace DisplayControl
                     if (!exitRequest && !uninstall) { showRequest.Set(); return; }
                     // The installer waits until the running copy has finished and closed.
                     (uninstall ? uninstallSignal : exitSignal).Set();
-                    WaitForExit(mutex, uninstall ? 30000 : 10000);
+                    WaitForExit(mutex, uninstall ? 60000 : 20000);
                     return;
                 }
                 if (exitRequest) return;   // nothing running: nothing to close

@@ -1,0 +1,42 @@
+<UserControl x:Class="DisplayControl.ScreenCard" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,6,12,6">
+        <StackPanel>
+            <DockPanel Height="32" LastChildFill="True">
+                <TextBlock x:Name="Icon" DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE7F4;" />
+                <ToggleButton x:Name="Power" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="6,0,0,0" />
+                <Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource IconButton}" FontSize="12" Content="&#xE70D;" />
+                <TextBlock x:Name="State" DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="Off" Margin="8,0,4,0" />
+                <TextBlock x:Name="Title" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="10,0,4,0" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <DockPanel x:Name="BrightnessRow" Height="36">
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE706;" />
+                <TextBlock x:Name="Number" DockPanel.Dock="Right" Style="{StaticResource Body}" Width="32" TextAlignment="Right" />
+                <Slider x:Name="Level" Margin="10,0,4,0" VerticalAlignment="Center" Maximum="100" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" />
+            </DockPanel>
+            <TextBlock x:Name="Warning" Style="{StaticResource Caption}" Margin="0,2,0,6" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+            <Button x:Name="SoftDim" Content="Dim in software" Margin="0,0,0,8" ToolTip="Darkens the picture instead of the monitor's light" />
+            <StackPanel x:Name="Extras" Visibility="Collapsed">
+                <Border Height="1" Margin="-12,6,-12,6" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                <DockPanel x:Name="ContrastRow" Height="36">
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE793;" ToolTip="Contrast" />
+                    <TextBlock x:Name="ContrastNumber" DockPanel.Dock="Right" Style="{StaticResource Body}" Width="32" TextAlignment="Right" />
+                    <Slider x:Name="Contrast" Margin="10,0,4,0" VerticalAlignment="Center" Maximum="100" SmallChange="1" LargeChange="10" IsMoveToPointEnabled="True" IsEnabled="False" ToolTip="Contrast" />
+                </DockPanel>
+                <DockPanel x:Name="ColourRow" Height="40">
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Body}" Text="Colour" />
+                    <ComboBox x:Name="Colour" Width="170" HorizontalAlignment="Right" VerticalAlignment="Center" IsEnabled="False" />
+                </DockPanel>
+                <DockPanel x:Name="InputRow" Height="40" ToolTip="Switches this screen to another device">
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Body}" Text="Input" />
+                    <ComboBox x:Name="Input" Width="170" HorizontalAlignment="Right" VerticalAlignment="Center" IsEnabled="False" />
+                </DockPanel>
+                <DockPanel x:Name="KeepRow" Height="40" ToolTip="Uses the monitor's own standby. If it doesn't wake, press its power button.">
+                    <ToggleButton x:Name="Keep" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Keep windows in place when off" />
+                    <TextBlock Style="{StaticResource Body}" Text="Keep windows in place when off" />
+                </DockPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

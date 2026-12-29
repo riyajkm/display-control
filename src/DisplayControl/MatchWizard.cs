@@ -25,16 +25,16 @@ namespace DisplayControl
         public static bool CanRun(List<Screen2> screens)
         {
             int n = 0;
-            foreach (var s in screens) if (s.Controllable && s.Responding) n++;
+            foreach (var s in screens) if (s.Controllable && s.Responding && !s.Off) n++;
             return n >= 2;
         }
 
         public MatchWizard(List<Screen2> screens)
         {
             foreach (var s in screens)
-                if (s.Controllable && s.Responding && s.Kind == "WMI") { reference = s; break; }
+                if (s.Controllable && s.Responding && !s.Off && s.Kind == "WMI") { reference = s; break; }
             foreach (var s in screens)
-                if (s.Controllable && s.Responding)
+                if (s.Controllable && s.Responding && !s.Off)
                 {
                     original[s] = s.Brightness;
                     if (reference == null) reference = s;
@@ -116,7 +116,7 @@ namespace DisplayControl
             for (int i = 0; i < others.Count; i++)
             {
                 // Start from the current curve's guess, so recalibrating is quick.
-                int guess = Matching.ToPercent(Settings.Current.For(others[i].Id).Curve, level);
+                int guess = Matching.ToPercent(Matching.Saved(others[i]), level);
                 sliders[i].Value = guess;
                 others[i].Set(guess);
             }
@@ -128,12 +128,12 @@ namespace DisplayControl
             for (int i = 0; i < others.Count; i++) answers[others[i]][stepIndex] = sliders[i].Value;
             if (stepIndex < Levels.Length - 1) { stepIndex++; ShowStep(); return; }
 
-            Settings.Current.For(reference.Id).Curve = null;
+            Matching.Save(reference, null);
             foreach (var s in others)
             {
                 var points = new List<int[]>();
                 for (int k = 0; k < Levels.Length; k++) points.Add(new[] { Levels[k], answers[s][k] });
-                Settings.Current.For(s.Id).Curve = Matching.MakeCurve(points);
+                Matching.Save(s, Matching.MakeCurve(points));
                 Log.Write("Matched " + s.Name + ": " + string.Join(", ", Array.ConvertAll(points.ToArray(), p => p[0] + "->" + p[1])));
             }
             Settings.Current.MatchBrightness = true;

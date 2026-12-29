@@ -10,7 +10,7 @@
 # The Store signs the package itself, so Store uploads don't need a certificate.
 
 param(
-    [string]$Version = "1.0.2.0",
+    [string]$Version = "1.4.0.0",
     [string]$IdentityName = "DisplayControl.Dev",
     [string]$Publisher = "CN=DisplayControlDev",
     [string]$PublisherDisplayName = "Riyaj Kafardeen",

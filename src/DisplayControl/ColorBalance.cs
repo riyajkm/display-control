@@ -25,7 +25,7 @@ namespace DisplayControl
         public static bool UsesGains(Screen2 s)
         {
             var caps = s.Caps;
-            return s.Kind == "DDC" && s.Responding && caps != null && !Settings.Current.For(s.Id).GainsUnsupported
+            return s.Kind == "DDC" && s.Answers && caps != null && !Settings.Current.For(s.Id).GainsUnsupported
                 && caps.Has(Vcp.RedGain) && caps.Has(Vcp.GreenGain) && caps.Has(Vcp.BlueGain);
         }
 
@@ -43,7 +43,7 @@ namespace DisplayControl
 
         public static bool CanAdjust(Screen2 s)
         {
-            return UsesGains(s) || UsesSoftware(s);
+            return !s.Off && (UsesGains(s) || UsesSoftware(s));
         }
 
         public static string Describe(Screen2 s)

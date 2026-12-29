@@ -43,7 +43,7 @@ Limit: 10,000 characters (this is about 2,200).
 ```text
 Changing the brightness of an external monitor usually means reaching behind it and fiddling with tiny buttons and on-screen menus, once per monitor. Display Control puts a slider for every screen in the Windows system tray instead.
 
-Click the tray icon and you get one slider per screen plus an "All screens" slider. External monitors are controlled over DDC/CI, the standard most monitors use for settings over the display cable. Laptop screens are controlled through Windows. Night, Evening, Day and Max presets set everything in one click.
+Click the tray icon and you get one slider per screen. Move them together or one at a time, and turn any screen off or on without touching its button. External monitors are controlled over DDC/CI, the standard most monitors use for settings over the display cable. Laptop screens are controlled through Windows. Night, Evening, Day and Max presets set everything in one click.
 
 Monitor settings without the menus
 If a monitor reports that it supports them, Display Control also shows its contrast, colour preset (such as sRGB or 6500K) and input source. Settings a monitor doesn't support are simply not shown.
@@ -73,7 +73,7 @@ If a monitor doesn't respond
 - Turn on DDC/CI in the monitor's own on-screen menu (it is sometimes off by default).
 - Set ECO or power-saving mode to Standard; some eco modes lock brightness.
 - Connect the monitor directly to the PC. Docks, USB display adapters and some KVM switches don't pass DDC/CI through.
-Then choose Refresh screens from the tray menu.
+Then choose Refresh under Settings > Screens.
 ```
 
 ---
@@ -84,7 +84,7 @@ Limit: 1,500 characters. Microsoft's guidance is to leave this field **blank on 
 
 ```text
 First release.
-- One slider per screen plus an "All screens" slider, with Night, Evening, Day and Max presets
+- One slider per screen, moved together or one at a time, with Night, Evening, Day and Max presets
 - External monitors over DDC/CI, laptop screens through Windows
 - Contrast, colour preset and input source for monitors that support them
 - Brightness matching across screens with a two-step by-eye wizard
@@ -100,7 +100,7 @@ First release.
 Limit: up to 20 features, 200 characters each. Enter one per field, without bullets.
 
 ```text
-One brightness slider per screen, plus an "All screens" slider
+One brightness slider per screen, moved together or one at a time
 Night, Evening, Day and Max presets
 External monitors over DDC/CI, laptop screens through Windows
 Contrast, colour preset and input source for monitors that support them
@@ -186,13 +186,13 @@ Laptop screen control requires a built-in display whose brightness Windows can s
 
 Requirements: PNG, at least 1366 x 768 (up to 3840 x 2160), 50 MB max each, up to 10 desktop screenshots; caption up to 200 characters each. Keep the important part in the top two-thirds of the image, and don't add logos or marketing text on top. Take them on a clean desktop with a calm wallpaper, at 100% or 150% scaling, and crop or compose so the tray panel isn't a tiny speck in a huge image (for example, take a 1920 x 1080 shot and place the panel in the upper part of the frame).
 
-1. **Main panel, multiple screens.** Tray panel open showing the "All screens" slider and sliders for a laptop screen and two external monitors (with real model names), presets row visible. Light theme.
+1. **Main panel, multiple screens.** Tray panel open showing sliders for a laptop screen and two external monitors (with real model names), presets row visible. Light theme.
    Caption: `One slider per screen, plus one for all of them`
 2. **Monitor settings.** Panel with one external monitor's settings expanded: contrast slider, colour preset (sRGB/6500K) and input source. Dark theme, to show the theme follows Windows.
    Caption: `Contrast, colour preset and input source, when your monitor supports them`
 3. **Matching wizard.** The matching wizard in progress, with its grey square on the screen. If possible, capture across two screens so a grey square shows on each.
    Caption: `Match screens by eye so one slider looks the same everywhere`
-4. **Tray menu.** The right-click tray menu open, showing Match brightness across screens, Calibrate matching, Follow laptop brightness (checked), Start with Windows, Open detection log.
+4. **Settings.** The Settings window on the Matching page.
    Caption: `Follow your laptop's brightness keys on external monitors`
 5. **Unresponsive monitor.** Panel showing a monitor that didn't answer still listed, next to working screens (only if the app shows this clearly; otherwise skip this shot). Optionally the detection log open in Notepad beside it (check it shows nothing you'd rather not publish).
    Caption: `Monitors that don't answer stay listed and are re-checked automatically`

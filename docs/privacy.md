@@ -1,12 +1,12 @@
 # Display Control privacy policy
 
-Effective date: 21 October 2026
+Effective date: 29 December 2026
 
 Display Control is a Windows tray app that changes the brightness of your screens. This policy covers the app as installed from the Microsoft Store and the standalone download from this repository.
 
 ## The short version
 
-Display Control does not collect, send or sell any information about you. It has no telemetry, no analytics, no ads and no accounts, and it never connects to the internet.
+Display Control does not collect, send or sell any information about you. It has no telemetry, no analytics, no ads and no accounts. The standalone version goes online for one thing only: to look for a newer version of itself, and to download it if you choose **Update**. You can turn that off. The Microsoft Store version never connects to the internet.
 
 ## What the app does not do
 
@@ -14,23 +14,33 @@ Display Control does not collect, send or sell any information about you. It has
 - It does not send usage statistics, crash reports or diagnostics anywhere.
 - It does not show ads or use advertising IDs.
 - It does not require an account or sign-in.
-- It makes no network connections of its own.
+- It makes no network connections other than the update check described below.
 
-The only web link in the app is in **About**. If you choose to open the project page, Windows opens it in your default browser. That visit is between you and GitHub; the app is not involved after it hands over the link.
+## Checking for updates (standalone version only)
+
+About a minute after it starts, and then once a day, the app asks GitHub (`api.github.com`) for this project's latest release. The request contains nothing about you, your PC or your screens; it only names the app, as GitHub requires. As with any website, GitHub sees your IP address, which is covered by [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+If you choose **Update**, an installed copy downloads the new installer from this project's GitHub releases and checks it against the fingerprint GitHub publishes before running it.
+
+To turn the check off, use **Settings > General > Check for updates**. The Microsoft Store version doesn't have this check, because the Store updates it.
+
+The app opens a web page only when you ask it to: the project page from **About**, or, in the portable version, the download page when you choose **Update**. Windows opens it in your default browser. That visit is between you and GitHub; the app is not involved after it hands over the link.
 
 ## What the app stores on your PC
 
-The app keeps two files in its own data folder. When installed from the Microsoft Store, this is the package's `LocalState` folder. The standalone version uses `%LOCALAPPDATA%\DisplayControl`.
+The app keeps two files in its own data folder. While updating, it also keeps the downloaded installer in an `updates` folder there, and deletes it afterwards. When installed from the Microsoft Store, this is the package's `LocalState` folder. The standalone version uses `%LOCALAPPDATA%\DisplayControl`.
 
-- **settings.json** holds your preferences (for example, whether brightness matching or "Follow laptop brightness" is on), plus each monitor's capabilities string, brightness-matching curve and colour-matching values (including the monitor's original colour preset, so it can be restored). Monitors are identified by their Windows display device IDs.
+- **settings.json** holds your preferences (for example, whether brightness matching or "Follow laptop brightness" is on), plus each monitor's capabilities string, brightness-matching curve and colour-matching values (including the monitor's original colour preset, so it can be restored), its hotkey and software dimming level, which screens the app has turned off, when it last checked for updates and which new version it last told you about. Monitors are identified by their Windows display device IDs.
 - **detect.log** records what happened while the app looked for monitors: monitor model names, display device IDs and error codes. It exists only to help troubleshoot a monitor that isn't detected. The file is capped at 256 KB and is cleared when it grows past that.
 
-Neither file is ever uploaded or sent anywhere by the app. You can open the log from the tray menu (**Open detection log**). If you report a problem, you can choose to paste or attach it to a GitHub issue; that is always your decision, and you can read or edit it first.
+Neither file is ever uploaded or sent anywhere by the app. You can open the log under Settings > General > Detection log. If you report a problem, you can choose to paste or attach it to a GitHub issue; that is always your decision, and you can read or edit it first.
 
 ## How the app talks to your hardware
 
 - **External monitors:** the app sends brightness, contrast, colour preset, input source and (for colour matching) red/green/blue level commands directly to the monitor over the display cable, using the DDC/CI standard.
 - **Colour matching on other screens:** for the laptop screen and monitors that ignore colour commands, the app adjusts that screen's colour output in Windows (its gamma ramp). This stays on your PC.
+- **Turning screens off and on:** the app asks Windows to stop or start using a screen, or sends the monitor a standby command if you choose that option.
+- **Hotkeys:** the app registers its shortcuts with Windows and is told only when one of them is pressed. It doesn't see anything else you type.
 - **Laptop screens:** the app reads and sets brightness through Windows Management Instrumentation (WMI), the same interface Windows itself uses.
 - **Follow laptop brightness:** when you turn this on, the app listens for Windows brightness-change events on your PC so your external monitors can follow the laptop screen. These events stay on your PC.
 

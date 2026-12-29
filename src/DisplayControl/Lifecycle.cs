@@ -48,6 +48,9 @@ namespace DisplayControl
         public static void UninstallWithoutUi()
         {
             Log.Write("Uninstall: app wasn't running, cleaning up without UI");
+            // Left off by a run that ended by force. Give them time to wake before restoring colours.
+            try { if (DisplayTopology.RecoverAfterCrash()) Thread.Sleep(4000); }
+            catch (Exception e) { Log.Write("Couldn't turn screens back on: " + e.Message); }
             var screens = Monitors.Detect();
             foreach (var s in screens) s.LoadCapabilities();
             if (ResetAllColours(screens))

@@ -12,8 +12,22 @@ namespace DisplayControl
         public static List<int[]> CurveFor(Screen2 s)
         {
             if (!Settings.Current.MatchBrightness || s == null) return null;
-            var curve = Settings.Current.For(s.Id).Curve;
+            var curve = Saved(s);
             return curve != null && curve.Count >= 2 ? curve : null;
+        }
+
+        // The monitor's own brightness and software dimming look different at the same %, so each has its own curve.
+        public static List<int[]> Saved(Screen2 s)
+        {
+            var m = Settings.Current.For(s.Id);
+            return s.Soft ? m.SoftCurve : m.Curve;
+        }
+
+        public static void Save(Screen2 s, List<int[]> curve)
+        {
+            var m = Settings.Current.For(s.Id);
+            if (s.Soft) m.SoftCurve = curve;
+            else m.Curve = curve;
         }
 
         public static int ToPercent(List<int[]> curve, int level)
